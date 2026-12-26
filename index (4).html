@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="rw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101010">
+<title>IPTube</title>
+<style>
+:root{--bg:#0f0f10;--panel:#1b1b1d;--line:#343438;--muted:#aaa;--red:#f22;--green:#168b55}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f5f5;font:15px Arial,sans-serif;padding-bottom:76px}
+header{height:62px;display:flex;align-items:center;gap:11px;padding:0 13px;position:sticky;top:0;background:#111;z-index:5;border-bottom:1px solid #292929}
+.logo{font-size:21px;font-weight:900;white-space:nowrap}.logo b{background:#f22;padding:5px 7px;border-radius:8px;margin-right:4px}
+.search{display:flex;flex:1;max-width:650px;margin:auto}.search input{margin:0;border-radius:22px 0 0 22px;min-width:0}.search button{border-radius:0 22px 22px 0}
+main{max-width:1100px;margin:auto;padding:15px}.bottom{position:fixed;bottom:0;left:0;right:0;height:67px;background:#18181a;border-top:1px solid #333;display:flex;z-index:8}
+.bottom button{flex:1;background:none;border-radius:0;color:#aaa;font-size:11px;padding:5px}.bottom span{display:block;font-size:21px;margin-bottom:3px}.bottom button.active{color:white}
+button,.btn{cursor:pointer;border:0;border-radius:9px;background:#303034;color:white;padding:11px 14px;font-weight:650;text-decoration:none;display:inline-block}
+.primary{background:var(--red)}.green{background:var(--green)}.danger{background:#a52b2b}.ghost{background:#29292d;border:1px solid #45454a}
+input,select,textarea{display:block;width:100%;padding:12px;margin:6px 0 12px;border-radius:9px;border:1px solid #45454a;background:#111;color:white;font:inherit}
+label{font-size:13px;color:#ccc}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}.form{max-width:560px;margin:20px auto}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.muted{color:var(--muted)}h2{font-size:20px;margin:8px 0 14px}h3{font-size:16px;margin:5px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:16px}.video{cursor:pointer;min-width:0}.thumb{aspect-ratio:16/9;background:#29292d;border-radius:12px;overflow:hidden;display:grid;place-items:center;color:#aaa}.thumb img,.thumb video{width:100%;height:100%;object-fit:cover}.playthumb{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:linear-gradient(135deg,#29292d,#111)}.playthumb span{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#f22;color:white;font-size:22px;padding-left:4px}.playthumb small{font-size:10px;letter-spacing:2px;color:#ddd}.vtitle{font-weight:650;margin:8px 0 5px}.meta{font-size:12px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stat{background:#29292d;padding:14px;border-radius:11px}.stat strong{display:block;font-size:24px;margin-top:6px}
+.pill{font-size:11px;padding:5px 9px;border-radius:20px;background:#444}.pending{background:#74520c}.approved{background:#145a3b}.notice{background:#2b2416;border:1px solid #6a531d;padding:12px;border-radius:10px;color:#f5d88d;font-size:13px}
+.empty{text-align:center;padding:40px 12px;color:#aaa}.hidden{display:none!important}.menu{position:fixed;right:12px;top:58px;z-index:12;width:190px}
+.modal{position:fixed;inset:0;background:#000c;z-index:20;display:flex;align-items:center;justify-content:center;padding:14px}.modalbox{width:min(650px,100%);max-height:90vh;overflow:auto;background:#1d1d20;border:1px solid #444;border-radius:15px;padding:17px}
+.adbox{background:#282116;border:1px solid #755c27;border-radius:11px;padding:12px;margin:12px 0}.adbox video{width:100%;max-height:250px;background:#000}
+@media(max-width:600px){main{padding:11px}.grid{grid-template-columns:1fr 1fr;gap:10px}.logo{font-size:18px}.search input{padding:10px 8px}.search button{padding:9px}.card{padding:13px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo" id="brandLogo" title="IPTube"><b>▶</b>IPTube</div>
+ <div class="search"><input id="searchInput" placeholder="Shakisha..." onkeydown="if(event.key==='Enter')searchVideos()"><button onclick="searchVideos()">⌕</button></div>
+ <button class="ghost" style="padding:7px 10px;font-size:21px" onclick="toggleMenu()">⋮</button>
+</header>
+<div id="menu" class="card menu hidden">
+ <button class="ghost" style="width:100%;margin-bottom:7px" onclick="openHelp()">❔ Help</button>
+ <button class="ghost" style="width:100%" onclick="go('account')">Account</button>
+</div>
+<main id="app"></main>
+<nav class="bottom">
+ <button id="nav-home" class="active" onclick="go('home')"><span>⌂</span>Home</button>
+ <button id="nav-shorts" onclick="go('shorts')"><span>▣</span>Shorts</button>
+ <button id="nav-upload" onclick="go('upload')"><span>⊕</span>Appload</button>
+ <button id="nav-account" onclick="go('account')"><span>◉</span>Account</button>
+</nav>
+<div id="modal" class="modal hidden"><div class="modalbox"><div class="row between"><h2 id="modalTitle">IPTube</h2><button class="ghost" onclick="closeModal()">✕</button></div><div id="modalBody"></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* IPTube Supabase-enabled prototype. Data stays in this browser/device. */
+const DB_NAME='iptube_single_file_v1', STORE='uploads';
+let db, media=[], ads=[], currentUser=localStorage.getItem('iptube_user')||'', currentUsername=localStorage.getItem('iptube_username')||'', currentPage='home', isMaster=false, logoTapCount=0, logoTapTimer=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const makeId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const SUPABASE_URL='https://mdgysfdylchgkknbfjck.supabase.co';
+const SUPABASE_KEY='sb_publishable_9KJFyKxVnxYOw88a_RtIXg_XYKmJizB';
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
+function getIPTubeRedirectUrl(){
+  if(location.protocol!=='http:'&&location.protocol!=='https:')return null;
+  return location.origin+location.pathname;
+}
+let authUser=null;
+async function syncAuth(){
+  const {data}=await sb.auth.getSession();
+  authUser=data.session?.user||null;
+  currentUser=authUser?.id||'';
+  currentUsername=authUser?.email||'';
+}
+function requireLogin(){
+  if(!authUser){alert('Banza winjire muri konti ya IPTube.');go('account');return false;}
+  return true;
+}
+async function registerView(videoId){
+  if(!authUser)return null;
+  const {data,error}=await sb.rpc('iptube_register_video_view',{p_video_id:String(videoId)});
+  if(error){console.error('IPTube view error:',error);return {error:error.message};}
+  return Array.isArray(data)?data[0]:data;
+}
+async function socialCounts(videoId,channelId){
+  const [likes,comments,subs,mine,subscribed]=await Promise.all([
+    sb.from('iptube_video_likes').select('*',{count:'exact',head:true}).eq('video_id',String(videoId)),
+    sb.from('iptube_video_comments').select('*',{count:'exact',head:true}).eq('video_id',String(videoId)),
+    sb.from('iptube_channel_subscriptions').select('*',{count:'exact',head:true}).eq('channel_id',String(channelId)),
+    authUser?sb.from('iptube_video_likes').select('video_id').eq('video_id',String(videoId)).eq('user_id',authUser.id).maybeSingle():Promise.resolve({data:null}),
+    authUser?sb.from('iptube_channel_subscriptions').select('channel_id').eq('channel_id',String(channelId)).eq('user_id',authUser.id).maybeSingle():Promise.resolve({data:null})
+  ]);
+  return {likes:likes.count||0,comments:comments.count||0,subs:subs.count||0,liked:!!mine.data,subscribed:!!subscribed.data};
+}
+async function renderSocial(videoId,channelId){
+  const root=$('socialArea');if(!root)return;
+  root.innerHTML='<p class="muted">Loading social features...</p>';
+  const c=await socialCounts(videoId,channelId);
+  root.innerHTML=`<div class="row" style="margin:12px 0">
+    <button class="ghost" onclick="toggleLike('${videoId}')">${c.liked?'❤️':'♡'} Like · ${c.likes}</button>
+    <button class="ghost" onclick="showComments('${videoId}')">💬 Comment · ${c.comments}</button>
+    <button class="ghost" onclick="toggleSubscribe('${channelId}','${videoId}')">${c.subscribed?'Subscribed ✓':'＋ Subscribe'} · ${c.subs}</button>
+    <button class="ghost" onclick="shareVideo('${videoId}')">↗ Share</button>
+  </div><div id="commentsBox"></div>`;
+}
+async function toggleLike(videoId){
+  if(!requireLogin())return;
+  const {data,error}=await sb.from('iptube_video_likes').select('id').eq('video_id',String(videoId)).eq('user_id',authUser.id).maybeSingle();
+  if(error)return alert(error.message);
+  const result=data
+    ?await sb.from('iptube_video_likes').delete().eq('id',data.id)
+    :await sb.from('iptube_video_likes').insert({video_id:String(videoId),user_id:authUser.id});
+  if(result.error)alert(result.error.message);else await renderSocial(videoId,media.find(m=>m.id===videoId)?.channel||'');
+}
+async function toggleSubscribe(channelId,videoId){
+  if(!requireLogin())return;
+  if(channelId===authUser.id)return alert('Ntushobora kwiyandikisha kuri channel yawe.');
+  const {data,error}=await sb.from('iptube_channel_subscriptions').select('id').eq('channel_id',String(channelId)).eq('user_id',authUser.id).maybeSingle();
+  if(error)return alert(error.message);
+  const result=data
+    ?await sb.from('iptube_channel_subscriptions').delete().eq('id',data.id)
+    :await sb.from('iptube_channel_subscriptions').insert({channel_id:String(channelId),user_id:authUser.id});
+  if(result.error)alert(result.error.message);else await renderSocial(videoId,channelId);
+}
+async function showComments(videoId){
+  const box=$('commentsBox');if(!box)return;
+  const {data,error}=await sb.from('iptube_video_comments').select('id,user_id,body,created_at').eq('video_id',String(videoId)).order('created_at',{ascending:false}).limit(50);
+  if(error){box.innerHTML=`<p class="notice">${esc(error.message)}</p>`;return;}
+  box.innerHTML=`<div class="card"><h3>Comments</h3><div id="commentList">${(data||[]).map(x=>`<p><b>${esc(x.user_id===authUser?.id?'You':x.user_id.slice(0,8))}</b>: ${esc(x.body)}</p>`).join('')||'<p class="muted">Nta comments zirahari.</p>'}</div>
+    <textarea id="newComment" placeholder="Andika comment..."></textarea><button class="primary" onclick="postComment('${videoId}')">Ohereza comment</button></div>`;
+}
+async function postComment(videoId){
+  if(!requireLogin())return;
+  const body=$('newComment')?.value.trim();if(!body)return alert('Andika comment.');
+  const {error}=await sb.from('iptube_video_comments').insert({video_id:String(videoId),user_id:authUser.id,body});
+  if(error)alert(error.message);else await showComments(videoId);
+}
+
+function openDB(){return new Promise((resolve,reject)=>{let r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE,{keyPath:'id'});r.onsuccess=()=>{db=r.result;resolve()};r.onerror=()=>reject(r.error)})}
+function allItems(){return new Promise(resolve=>{let r=db.transaction(STORE).objectStore(STORE).getAll();r.onsuccess=()=>resolve(r.result||[])})}
+function saveItem(x){return new Promise((resolve,reject)=>{let r=db.transaction(STORE,'readwrite').objectStore(STORE).put(x);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
+function removeItem(id){return new Promise(resolve=>{let r=db.transaction(STORE,'readwrite').objectStore(STORE).delete(id);r.onsuccess=resolve})}
+function loadAds(){try{return JSON.parse(localStorage.getItem('iptube_ads')||'[]')}catch{return []}}
+function saveAds(){localStorage.setItem('iptube_ads',JSON.stringify(ads))}
+function toggleMenu(){$('menu').classList.toggle('hidden')}
+// Hidden admin entry: tap the IPTube logo 7 times quickly. No admin link is shown in public UI.
+$('brandLogo').addEventListener('click',()=>{logoTapCount++;clearTimeout(logoTapTimer);logoTapTimer=setTimeout(()=>logoTapCount=0,1800);if(logoTapCount>=7){logoTapCount=0;go('masterLogin')}});
+function showModal(title,html){$('modalTitle').textContent=title;$('modalBody').innerHTML=html;$('modal').classList.remove('hidden')}
+function closeModal(){$('modal').classList.add('hidden')}
+function go(p){currentPage=p;$('menu').classList.add('hidden');document.querySelectorAll('.bottom button').forEach(b=>b.classList.remove('active'));if($('nav-'+p))$('nav-'+p).classList.add('active');render()}
+function openHelp(){ $('menu').classList.add('hidden');showModal('Help - Ubufasha',`<label>Shakisha muri Help</label><input id="helpQ" placeholder="Andika master channel, ads..." oninput="helpSearch()"><div id="helpResults"><p>• Fungura account na channel muri Account.</p><p>• Appload: Video, Shorts, Post cyangwa Ads.</p><p>• Ukeneye ubufasha? Reba amabwiriza yo gukoresha IPTube.</p></div>`)}
+function helpSearch(){let q=$('helpQ').value.toLowerCase();$('helpResults').innerHTML=q.includes('ads')||q.includes('itangazo')?'<p>Ohereza ad, ukurikize amabwiriza yo kwishyura, hanyuma ukande Confirm payment.</p>':q.includes('account')||q.includes('channel')?'<p>Jya kuri Account ukore konti na channel yawe.</p>':'<p>Reba amabwiriza ya Account, Appload na video kuri IPTube.</p>'}
+function render(){if(currentPage==='home')home();if(currentPage==='shorts')shorts();if(currentPage==='upload')upload();if(currentPage==='account')account();if(currentPage==='masterLogin')masterLogin();if(currentPage==='master')dashboard()}
+function thumbHTML(m){if(m.thumb)return `<img src="${URL.createObjectURL(m.thumb)}" alt="Thumbnail">`;if(m.type==='post')return '✎';return `<div class="playthumb"><span>▶</span><small>VIDEO</small></div>`}
+function card(m){return `<div class="video" onclick="watchVideo('${m.id}')"><div class="thumb">${thumbHTML(m)}</div><div class="vtitle">${esc(m.title)}</div><div class="meta">${esc(m.channel||'IPTube')} · ${m.views||0} views</div></div>`}
+function home(){let list=media.filter(m=>m.type==='video');$('app').innerHTML=`<h2>Video zigezweho</h2><div class="grid">${list.length?list.map(card).join(''):'<div class="empty">Nta video irashyirwaho. Kanda Appload utangire.</div>'}</div>`}
+function shorts(){let list=media.filter(m=>m.type==='shorts');$('app').innerHTML=`<h2>Shorts</h2><div class="grid">${list.length?list.map(card).join(''):'<div class="empty">Nta Shorts zirahari.</div>'}</div>`}
+function upload(){if(!currentUser){$('app').innerHTML=`<div class="card form"><h2>Welcome to IPTube</h2><p>Banza ukore account na channel yawe.</p><button class="primary" onclick="go('account')">Add account and Create channel</button></div>`;return}
+$('app').innerHTML=`<h2>Appload</h2><div class="card"><h3>Hitamo icyo ushaka gushyiraho</h3><div class="row"><button class="primary" onclick="uploadForm('video')">▶ Video</button><button onclick="uploadForm('shorts')">▣ Shorts</button><button onclick="uploadForm('post')">✎ Post</button><button onclick="uploadForm('ads')">📢 Ads</button></div></div><div id="uploadArea"></div>`}
+function uploadForm(type){if(type==='ads'){$('uploadArea').innerHTML=`<div class="card form"><h3>Kwamamaza</h3><label>Izina ry'itangazo</label><input id="adTitle" placeholder="Izina rya ad"><label>Video y'itangazo</label><input id="adFile" type="file" accept="video/*"><label>Website / Link (si ngombwa)</label><input id="adLink" placeholder="https://..."><p class="notice">Ad izabanza kujya muri Pending. Wishyure kuri eCash, hanyuma Master Channel igenzure ubwishyu.</p><button class="primary" onclick="submitAd()">Ohereza itangazo</button></div>`;return}
+$('uploadArea').innerHTML=`<div class="card form"><h3>${type==='video'?'Shyiraho Video':type==='shorts'?'Shyiraho Short':'Andika Post'}</h3><label>Title</label><input id="itemTitle" placeholder="Andika umutwe"><label>${type==='post'?'Ubutumwa':'Hitamo video'}</label>${type==='post'?'<textarea id="postText" placeholder="Andika ubutumwa..."></textarea>':'<input id="itemFile" type="file" accept="video/*">'}<label>Thumbnail / ifoto (si ngombwa)</label><input id="itemThumb" type="file" accept="image/*"><button class="primary" onclick="publish('${type}')">Publish</button></div>`}
+async function makeVideoThumbnail(file){
+ return new Promise(resolve=>{
+  const url=URL.createObjectURL(file),v=document.createElement('video');
+  v.preload='metadata';v.muted=true;v.playsInline=true;v.src=url;
+  const finish=blob=>{URL.revokeObjectURL(url);resolve(blob||null)};
+  v.onloadeddata=()=>{try{const c=document.createElement('canvas');c.width=v.videoWidth||640;c.height=v.videoHeight||360;const x=c.getContext('2d');x.drawImage(v,0,0,c.width,c.height);c.toBlob(finish,'image/jpeg',0.82)}catch(e){finish(null)}};
+  v.onerror=()=>finish(null);
+  setTimeout(()=>finish(null),8000);
+ });
+}
+async function publish(type){if(!requireLogin())return;let title=$('itemTitle').value.trim();if(!title)return alert('Andika title.');let file=type==='post'?null:$('itemFile').files[0];if(type!=='post'&&!file)return alert('Hitamo video.');let chosenThumb=$('itemThumb').files[0]||null;let autoThumb=(!chosenThumb&&file)?await makeVideoThumbnail(file):null;let item={id:makeId(),title,channel:currentUser,type,blob:file,thumb:chosenThumb||autoThumb||null,text:type==='post'?$('postText').value:'',views:0,created:Date.now()};await saveItem(item);media=await allItems();alert('Byashyizwe kuri IPTube!');go(type==='shorts'?'shorts':'home')}
+async function submitAd(){let title=$('adTitle').value.trim(),file=$('adFile').files[0];if(!title||!file)return alert('Uzuza izina na video y’itangazo.');let a={id:makeId(),title,blob:file,link:$('adLink').value,owner:currentUser,status:'Pending',placement:'Ntaragena',views:0,created:Date.now()};await saveItem({id:'ad_'+a.id,type:'adfile',blob:file,title});delete a.blob;ads.push(a);saveAds();$('uploadArea').innerHTML=`<div class="card"><h3>Itangazo ryoherejwe</h3><p>Status: <span class="pill pending">Pending</span></p><p>Wishyure kuri eCash ukoresheje iyi code:</p><h2>*182*1*2*1230798842907#</h2><a class="btn green" href="tel:*182*1*2*1230798842907">Kanda hano wishyure</a><p>Umaze kwishyura kanda Confirm payment. Bizafungura WhatsApp ya Master Channel.</p><button class="primary" onclick="confirmPayment('${a.id}')">Confirm payment</button></div>`}
+function confirmPayment(id){let a=ads.find(x=>x.id===id);if(!a)return;let text=`Muraho Master Channel. Nishyuye itangazo rya IPTube. Ad ID: ${a.id}. Izina: ${a.title}. Nyiri ryo: ${a.owner}. Ndabasaba kugenzura ubwishyu no kwemeza.`;window.open('https://wa.me/250798842907?text='+encodeURIComponent(text),'_blank')}
+function account(){
+ if(!authUser){
+  $('app').innerHTML=`<div class="card form"><h2>IPTube Account</h2><p class="muted">Koresha email na password kugira ngo ukore konti cyangwa winjire.</p>
+  <label>Email</label><input id="authEmail" type="email" placeholder="email@example.com" autocomplete="email">
+  <label>Password</label><input id="authPassword" type="password" placeholder="Nibura inyuguti 6" autocomplete="current-password">
+  <label>Username (mu gihe ukora konti nshya)</label><input id="authUsername" placeholder="Izina ryawe">
+  <label>Channel name (mu gihe ukora konti nshya)</label><input id="authChannel" placeholder="Urugero: IPTube TV">
+  <div class="row"><button class="primary" onclick="signUpIPTube()">Create account</button><button class="green" onclick="signInIPTube()">Log in</button></div>
+  <p class="muted">Konti zicungwa na Supabase Auth. Ushobora gusabwa kwemeza email yawe.</p><button class="ghost" onclick="resendVerification()">Ongera wohereze verification email</button><p class="meta">Niba email itaje, reba Spam/Junk.</p></div>`;
+  return;
+ }
+ let mine=media.filter(m=>m.channel===currentUser&&m.type!=='adfile'),history=JSON.parse(localStorage.getItem('iptube_history_'+currentUser)||'[]'),myads=ads.filter(a=>a.owner===currentUser);
+ $('app').innerHTML=`<div class="card"><div class="row between"><div><h2>${esc(currentUsername||'IPTube user')}</h2><div class="muted">Supabase account connected</div></div><button class="ghost" onclick="logout()">Logout</button></div>
+ <div class="stats"><div class="stat">Videos / Posts<strong>${mine.length}</strong></div><div class="stat">Local views<strong>${mine.reduce((s,m)=>s+(m.views||0),0)}</strong></div></div></div>
+ <div class="row" style="gap:7px;margin:12px 0;overflow-x:auto">
+ <button class="primary" onclick="accountTab('overview')">Dashboard</button>
+ <button class="ghost" onclick="accountTab('analytics')">Analytics</button>
+ <button class="ghost" onclick="accountTab('subscribers')">Subscribers</button>
+ <button class="ghost" onclick="accountTab('monetization')">Monetization</button>
+ <button class="ghost" onclick="accountTab('memberships')">Memberships</button>
+ </div><div id="accountPanel"></div>
+ <div class="card"><h3>Channel yanjye</h3><button class="primary" onclick="go('upload')">+ Ongeraho content</button></div>
+ <div class="card"><h3>History - Ibyo warebye</h3>${history.length?history.slice().reverse().map(h=>`<p>${esc(h.title)} <span class="muted">· ${new Date(h.date).toLocaleDateString()}</span></p>`).join(''):'<p class="muted">Nta byo urareba.</p>'}</div>
+ <div class="card"><h3>Kwamamaza kwanjye</h3>${myads.length?myads.map(a=>`<p>${esc(a.title)} — <span class="pill ${a.status==='Approved'?'approved':'pending'}">${a.status}</span> · ${a.views||0} views</p>`).join(''):'<p class="muted">Nta matangazo ufite.</p>'}</div>`;
+ accountTab('overview');
+}
+async function accountTab(tab){
+ const panel=$('accountPanel');if(!panel||!authUser)return;
+ panel.innerHTML='<div class="card muted">Turimo kuzana amakuru...</div>';
+ const mine=media.filter(m=>m.channel===currentUser&&m.type!=='adfile');
+ if(tab==='overview'){
+  const [subs,likes,comments]=await Promise.all([
+   sb.from('iptube_channel_subscriptions').select('*',{count:'exact',head:true}).eq('channel_id',currentUser),
+   sb.from('iptube_video_likes').select('*',{count:'exact',head:true}).in('video_id',mine.map(m=>m.id).length?mine.map(m=>m.id):['__none__']),
+   sb.from('iptube_video_comments').select('*',{count:'exact',head:true}).in('video_id',mine.map(m=>m.id).length?mine.map(m=>m.id):['__none__'])
+  ]);
+  panel.innerHTML=`<div class="card"><h3>Channel dashboard</h3><div class="stats">
+   <div class="stat">Subscribers<strong>${subs.count||0}</strong></div>
+   <div class="stat">Video views (kuri iki gikoresho)<strong>${mine.reduce((n,m)=>n+(m.views||0),0)}</strong></div>
+   <div class="stat">Likes<strong>${likes.count||0}</strong></div>
+   <div class="stat">Comments<strong>${comments.count||0}</strong></div></div>
+   <p class="muted">Icyitonderwa: views zigaragara hano ni izabitswe kuri iki gikoresho gusa. Kubona imibare ihuriweho ku bantu bose bisaba kubika videos na metadata muri cloud.</p></div>`;
+ }else if(tab==='analytics'){
+  const [likes,comments]=await Promise.all([
+   sb.from('iptube_video_likes').select('video_id').in('video_id',mine.map(m=>m.id).length?mine.map(m=>m.id):['__none__']),
+   sb.from('iptube_video_comments').select('video_id,body,created_at').in('video_id',mine.map(m=>m.id).length?mine.map(m=>m.id):['__none__']).order('created_at',{ascending:false}).limit(10)
+  ]);
+  const totalViews=mine.reduce((n,m)=>n+(m.views||0),0);
+  panel.innerHTML=`<div class="card"><h3>Channel analytics</h3><div class="stats">
+   <div class="stat">Videos<strong>${mine.length}</strong></div><div class="stat">Local views<strong>${totalViews}</strong></div>
+   <div class="stat">Likes<strong>${likes.data?.length||0}</strong></div><div class="stat">Comments<strong>${comments.data?.length||0}</strong></div></div>
+   <h3 style="margin-top:18px">Content performance</h3>
+   ${mine.length?mine.map(m=>`<div class="row between" style="border-bottom:1px solid #333;padding:9px 0"><span>${esc(m.title)}</span><b>${m.views||0} views</b></div>`).join(''):'<p class="muted">Nta video cyangwa post urashyiraho.</p>'}
+   <p class="muted">Iyi mibare ya views ibarwa kuri browser/telefone iyi content yabikwemo; si analytics rusange ya cloud.</p></div>`;
+ }else if(tab==='subscribers'){
+  const {data,error,count}=await sb.from('iptube_channel_subscriptions').select('user_id,created_at',{count:'exact'}).eq('channel_id',currentUser).order('created_at',{ascending:false}).limit(100);
+  panel.innerHTML=`<div class="card"><h3>Subscribers (${count||0})</h3>${error?`<p class="notice">Ntibyashobotse kuzana subscribers: ${esc(error.message)}</p>`:data?.length?data.map((x,i)=>`<div class="row between" style="padding:10px 0;border-bottom:1px solid #333"><span>Subscriber ${i+1}<small class="muted" style="display:block">${new Date(x.created_at).toLocaleDateString()}</small></span><span class="pill">Following</span></div>`).join(''):'<p class="muted">Nta subscriber urabona.</p>'}<p class="muted">Kubera ubwirinzi bw'amakuru, IPTube yerekana hano umubare n'itariki gusa, ntabwo yerekana email z'abakurikira.</p></div>`;
+ }else if(tab==='monetization'){
+  const {count:subCount}=await sb.from('iptube_channel_subscriptions').select('*',{count:'exact',head:true}).eq('channel_id',currentUser);
+  panel.innerHTML=`<div class="card"><h3>Earn on IPTube</h3><p>Ushobora gukurikirana uko channel yawe ikura mbere yo gufungura uburyo bwo kwinjiza amafaranga.</p>
+   <div class="stats"><div class="stat">Subscribers<strong>${subCount||0}</strong></div><div class="stat">Videos<strong>${mine.length}</strong></div><div class="stat">Local views<strong>${mine.reduce((n,m)=>n+(m.views||0),0)}</strong></div></div>
+   <p class="notice">Monetization na payouts ntibirahuzwa na payment provider. Nta mafaranga yishyurwa cyangwa yinjizwa muri iyi verisiyo.</p>
+   <h3>Intambwe zikurikiraho</h3><p>• Komeza gushyiraho content yawe bwite.</p><p>• Wubake audience n'abasubscribers.</p><p>• IPTube izashyiraho amategeko n'uburyo bwo kwishyura mbere yo gufungura monetization.</p></div>`;
+ }else if(tab==='memberships'){
+  panel.innerHTML=`<div class="card"><h3>Channel memberships</h3><p>Memberships zizafasha abakunzi kwishyura buri kwezi kugira ngo babone perks zihariye.</p>
+   <div class="card"><b>Supporter</b><p class="muted">Badge y'umunyamuryango n'ibimenyetso byo gushyigikira channel.</p><span class="pill pending">Coming soon</span></div>
+   <div class="card"><b>VIP Member</b><p class="muted">Content yihariye n'ubutumwa bwihariye.</p><span class="pill pending">Coming soon</span></div>
+   <p class="notice">Nta kwishyura cyangwa membership nyayo irakorwa ubu. Tuzabanza guhuza uburyo bwizewe bwo kwishyura no gucunga abanyamuryango.</p></div>`;
+ }
+}
+async function signUpIPTube(){
+ const email=$('authEmail').value.trim(),password=$('authPassword').value,username=$('authUsername').value.trim(),channel=$('authChannel').value.trim();
+ if(!email||!password||!username||!channel)return alert('Uzuza email, password, username na channel name.');
+ if(password.length<6)return alert('Password igomba kugira nibura inyuguti 6.');
+ const redirectTo=getIPTubeRedirectUrl();
+ if(!redirectTo)return alert('Banza ushyire IPTube kuri hosting cyangwa uyifungure kuri web server. Email verification ntishobora kugaruka neza iyo ufunguye HTML nka file yo muri telefoni.');
+ const {data,error}=await sb.auth.signUp({email,password,options:{data:{username,channel_name:channel},emailRedirectTo:redirectTo}});
+ if(error)return alert('Signup yanze: '+error.message);
+ if(data.session){authUser=data.user;currentUser=data.user.id;currentUsername=email;go('account');}
+ else alert('Konti yakozwe. Twohereje verification link kuri '+email+'. Fungura email, ukande Confirm email, uzagaruka kuri IPTube. Niba itaje, reba Spam/Junk cyangwa ukoreshe Ongera wohereze verification email.');
+}
+async function resendVerification(){
+ const email=$('authEmail')?.value.trim();
+ if(!email)return alert('Banza wandike email yawe hejuru.');
+ const redirectTo=getIPTubeRedirectUrl();
+ if(!redirectTo)return alert('Banza ushyire IPTube kuri hosting cyangwa uyifungure kuri web server kugira ngo verification link igaruke kuri IPTube.');
+ const {error}=await sb.auth.resend({type:'signup',email,options:{emailRedirectTo:redirectTo}});
+ if(error)return alert('Ntibyashobotse kongera kohereza email: '+error.message);
+ alert('Verification email yongeye koherezwa. Reba Inbox na Spam/Junk.');
+}
+async function signInIPTube(){
+ const email=$('authEmail').value.trim(),password=$('authPassword').value;
+ if(!email||!password)return alert('Andika email na password.');
+ const {data,error}=await sb.auth.signInWithPassword({email,password});
+ if(error){const msg=error.message||'';if(/not confirmed|email not confirmed/i.test(msg))return alert('Email yawe ntiraremezwa. Fungura verification link twohereje cyangwa ukoreshe Ongera wohereze verification email.');return alert('Login yanze: '+msg);}
+ authUser=data.user;currentUser=data.user.id;currentUsername=email;go('account');
+}
+async function logout(){
+ await sb.auth.signOut();authUser=null;currentUser='';currentUsername='';
+ localStorage.removeItem('iptube_user');localStorage.removeItem('iptube_username');go('account');
+}
+function masterLogin(){$('app').innerHTML=`<div class="card form"><h2>Master Channel - Log in</h2><label>Username</label><input id="masterUser" placeholder="Username"><label>Password</label><input id="masterPass" type="password" placeholder="Password"><button class="primary" onclick="loginMaster()">Log in</button><p class="notice">Iyi ni demo login ibitswe muri JavaScript. Ntikwiye gukoreshwa kuri website rusange ifite amakuru y'abakoresha.</p></div>`}
+function loginMaster(){if($('masterUser').value==='master channel'&&$('masterPass').value==='2005prince'){isMaster=true;go('master')}else alert('Username cyangwa password si byo.')}
+function dashboard(){if(!isMaster)return go('masterLogin');let normal=media.filter(m=>m.type!=='adfile'),channels=[...new Set(normal.map(m=>m.channel))],total=normal.reduce((s,m)=>s+(m.views||0),0),adviews=ads.reduce((s,a)=>s+(a.views||0),0);
+$('app').innerHTML=`<div class="row between"><h2>Master Channel Dashboard</h2><button onclick="isMaster=false;go('home')">Logout</button></div><div class="stats"><div class="stat">Channels<strong>${channels.length}</strong></div><div class="stat">Video views<strong>${total}</strong></div><div class="stat">Ads pending<strong>${ads.filter(a=>a.status==='Pending').length}</strong></div><div class="stat">Ads views<strong>${adviews}</strong></div></div><div class="card"><h3>Ads Pending / Review</h3>${ads.length?ads.map(a=>`<div class="card"><div class="row between"><b>${esc(a.title)}</b><span class="pill ${a.status==='Approved'?'approved':'pending'}">${a.status}</span></div><p class="meta">Owner: ${esc(a.owner)} · Ad views: ${a.views||0}</p><label>Hitamo aho itangazo rijya</label><select id="placement_${a.id}"><option value="Pre-roll (mbere ya video)">Pre-roll (mbere ya video)</option><option value="Middle-roll (hagati muri video)">Middle-roll (hagati muri video)</option><option value="Post-roll (nyuma ya video)">Post-roll (nyuma ya video)</option><option value="Hagati ya buri videos 5">Hagati ya buri videos 5</option></select><button class="green" onclick="approveAd('${a.id}')">Approve & Save</button> <button class="danger" onclick="rejectAd('${a.id}')">Reject</button></div>`).join(''):'<p class="muted">Nta matangazo araza.</p>'}</div><div class="card"><h3>Channels & video statistics</h3>${channels.map(c=>`<h3>${esc(c)}</h3>${normal.filter(m=>m.channel===c).map(m=>`<p>${esc(m.title)} — ${m.views||0} views</p>`).join('')}`).join('')||'<p>Nta channels zirimo.</p>'}</div><div class="card"><h3>Ads statistics</h3>${ads.map(a=>`<p>${esc(a.title)} · ${a.views||0} views · ${a.status} · ${esc(a.placement)}</p>`).join('')||'<p>Nta ads.</p>'}</div>`}
+function approveAd(id){let a=ads.find(x=>x.id===id);a.placement=$('placement_'+id).value;a.status='Approved';saveAds();dashboard()}
+function rejectAd(id){let a=ads.find(x=>x.id===id);a.status='Rejected';saveAds();dashboard()}
+function approvedAdForPlacement(place){return ads.find(a=>a.status==='Approved'&&a.placement===place)}
+async function watchVideo(id){
+ let m=media.find(x=>x.id===id);if(!m)return;
+ m.views=(m.views||0)+1;await saveItem(m);media=await allItems();
+ let cloudView=null;
+ if(authUser){
+   cloudView=await registerView(m.id);
+   if(cloudView?.error)console.warn('Cloud view not recorded:',cloudView.error);
+ }
+ if(currentUser){let h=JSON.parse(localStorage.getItem('iptube_history_'+currentUser)||'[]');h.push({title:m.title,date:Date.now()});localStorage.setItem('iptube_history_'+currentUser,JSON.stringify(h.slice(-100)))}
+ let placement='Pre-roll (mbere ya video)',ad=approvedAdForPlacement(placement);let adItem=ad?await getItem('ad_'+ad.id):null;let adMarkup=ad&&adItem?`<div class="adbox"><bKwamamaza · ${esc(ad.title)}</b><video controls autoplay src="${URL.createObjectURL(adItem.blob)}"></video><p class="meta">Sponsored</p></div>`:'';
+ let body=m.type==='post'?`<p>${esc(m.text)}</p>`:`<video controls autoplay playsinline preload="metadata" style="display:block;width:100%;max-height:70vh;background:#000;border-radius:10px" src="${URL.createObjectURL(m.blob)}">Browser yawe ntishoboye gukina iyi video. Gerageza MP4 (H.264).</video><p class="meta">Niba video itangiye itinze, kanda Play. Koresha MP4 kugira ngo ikinwe kuri telefoni nyinshi.</p>`;
+ showModal(m.title,`${adMarkup}${body}<p class="muted">${esc(m.channel)} · ${m.views} local opens${cloudView?` · ${cloudView.views??cloudView.total_views??'—'} unique account views`:''}</p><div id="socialArea"></div>`);
+ await renderSocial(m.id,m.channel);
+ home();
+}
+function getItem(id){return new Promise(resolve=>{let r=db.transaction(STORE).objectStore(STORE).get(id);r.onsuccess=()=>resolve(r.result)})}
+function shareVideo(id){let m=media.find(x=>x.id===id);if(!m)return;let text=`Reba kuri IPTube: ${m.title}`;if(navigator.share)navigator.share({title:m.title,text}).catch(()=>{});else if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>alert('Amagambo yakopowe.')).catch(()=>prompt('Koporora ubu butumwa:',text));else prompt('Koporora ubu butumwa:',text)}
+function searchVideos(){let q=$('searchInput').value.toLowerCase(),list=media.filter(m=>m.type!=='adfile'&&(m.title+' '+m.channel).toLowerCase().includes(q));$('app').innerHTML=`<h2>Search results</h2><div class="grid">${list.length?list.map(card).join(''):'<div class="empty">Nta kintu kibonetse.</div>'}</div>`}
+(async()=>{try{await syncAuth();sb.auth.onAuthStateChange((_event,session)=>{authUser=session?.user||null;currentUser=authUser?.id||'';currentUsername=authUser?.email||'';if(currentPage==='account')account()});await openDB();media=await allItems();ads=loadAds();render()}catch(e){$('app').innerHTML='<div class="card">Browser yawe ntiyemeye kubika videos. Gerageza indi browser igezweho.</div>'}})();
+</script>
+</body>
+</html>
